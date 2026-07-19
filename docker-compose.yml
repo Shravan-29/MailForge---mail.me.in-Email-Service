@@ -1,0 +1,86 @@
+# mail.me.in — full open-source email service
+# Stack: docker-mailserver (Postfix + Dovecot + Rspamd + DKIM) + Roundcube webmail
+# 100% free/open-source components. No paid services.
+
+services:
+  mailserver:
+    image: docker.io/mailserver/docker-mailserver:latest
+    container_name: mailserver
+    hostname: mail.me.in
+    env_file: mailserver.env
+    ports:
+      - "25:25"      # SMTP (receiving mail from other servers)
+      - "587:587"    # Submission (users sending mail via their client)
+      - "465:465"    # SMTPS
+      - "143:143"    # IMAP
+      - "993:993"    # IMAPS (secure, use this for webmail/clients)
+      - "4190:4190"  # Sieve (mail filtering rules)
+    volumes:
+      - mail-data:/var/mail
+      - mail-state:/var/mail-state
+      - mail-logs:/var/log/mail
+      - ./config:/tmp/docker-mailserver
+    restart: always
+    stop_grace_period: 1m
+    cap_add:
+      - NET_ADMIN
+    healthcheck:
+      test: "ss -lntp | grep -E ':25|:587|:993' || exit 1"
+      timeout: 3s
+      retries: 5
+
+  webmail:
+    image: roundcube/roundcubemail:latest
+    container_name: webmail
+    restart: always
+    depends_on:
+      - mailserver
+    ports:
+      - "8080:80"
+    environment:
+      - ROUNDCUBEMAIL_DEFAULT_HOST=tls://mailserver
+      - ROUNDCUBEMAIL_SMTP_SERVER=tls://mailserver
+      - ROUNDCUBEMAIL_DB_TYPE=sqlite
+    volumes:
+      - webmail-db:/var/roundcube/db
+      - ./data/webmail-config:/var/www/html/config
+      - ./assets/CompanyLogo.png:/var/www/html/skins/elastic/images/custom-logo.png
+
+  # Self-signup page: users create their own @mail.me.in / @yourdomain.com account
+  signup:
+    build: ./signup-service
+    container_name: signup
+    restart: always
+    depends_on:
+      - mailserver
+    ports:
+      - "3000:3000"
+    environment:
+      - ALLOWED_DOMAINS=mail.me.in,srptraders.co.in
+    volumes:
+      # NOTE: this gives the signup container control over Docker on the host.
+      # Fine for an internal/demo setup. For public production, see the
+      # "Signup service security" section in README.md before exposing this
+      # publicly on the internet.
+      - /var/run/docker.sock:/var/run/docker.sock
+
+  # Free automatic SSL certificates (Let's Encrypt) via reverse proxy
+  caddy:
+    image: caddy:latest
+    container_name: caddy
+    restart: always
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile
+      - caddy-data:/data
+    depends_on:
+      - webmail
+
+volumes:
+  mail-data:
+  mail-state:
+  mail-logs:
+  webmail-db:
+  caddy-data:

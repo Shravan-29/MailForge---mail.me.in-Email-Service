@@ -1,0 +1,17 @@
+# Mail data, logs, and webmail database - these are runtime data, not code
+data/
+config/opendkim/
+config/ssl/
+
+# Node dependencies - installed fresh via npm install / Dockerfile
+signup-service/node_modules/
+
+# OS/editor noise
+.DS_Store
+Thumbs.db
+.vscode/
+
+# Env files with real passwords, if you ever create one for production
+*.env.production
+config/postfix-accounts.cf
+config/dovecot-quotas.cf

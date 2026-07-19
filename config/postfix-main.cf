@@ -1,0 +1,11 @@
+# This file is automatically loaded by docker-mailserver and appended to Postfix's main.cf
+#
+# FIX: mail.me.in was being matched by Postfix's default $mydestination (because
+# the server hostname is also mail.me.in), which conflicts with it also being a
+# virtual_mailbox_domain. This caused mail to route through "local" delivery
+# (looking for a real Linux user named "shravan") instead of the virtual mailbox
+# system where the actual account lives - hence "unknown user" bounces.
+#
+# Restricting mydestination to just localhost forces all mail.me.in addresses
+# to correctly go through virtual_mailbox_domains -> Dovecot instead.
+mydestination = localhost

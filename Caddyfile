@@ -1,0 +1,7 @@
+mail.me.in {
+    reverse_proxy webmail:80
+}
+
+signup.mail.me.in {
+    reverse_proxy signup:3000
+}
